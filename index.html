@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur de Causeries Mathématiques - PFEQ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            color: #1e293b;
+        }
+        .section-card {
+            background: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+            border-left: 4px solid #3b82f6;
+        }
+        .section-header {
+            background-color: #f8fafc;
+            padding: 1rem 1.5rem;
+            font-weight: 700;
+            font-size: 1.1rem;
+            color: #1e293b;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+        }
+        .section-header i {
+            margin-right: 0.75rem;
+            color: #3b82f6;
+        }
+        .section-body {
+            padding: 1.5rem;
+        }
+        .form-select, .form-input {
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            border: 1px solid #cbd5e1;
+            background-color: #fff;
+            margin-top: 0.5rem;
+        }
+        /* Styles spécifiques pour les concepts (Onglet 2) */
+        .concept-item { margin-bottom: 0.5rem; display: flex; align-items: flex-start; }
+        .concept-item input[type="checkbox"] { margin-top: 0.3rem; margin-right: 0.75rem; transform: scale(1.2); }
+        .concept-category { font-weight: 700; color: #1e40af; margin-top: 1.5rem; margin-bottom: 0.5rem; font-size: 1.1rem; text-transform: uppercase; border-bottom: 2px solid #bfdbfe; padding-bottom: 0.25rem;}
+        .concept-subcategory { font-weight: 600; color: #475569; margin-top: 1rem; margin-bottom: 0.5rem; }
+        
+        /* Classes dynamiques pour la logique des cycles */
+        .annee-actuelle { color: #2563eb; } /* Bleu */
+        .autre-annee-cycle { font-weight: bold; color: #1e293b; } /* Gras */
+        .cycle-precedent { color: #94a3b8; opacity: 0.8; } /* Moins foncé */
+        .cycle-futur { display: none; } /* Caché */
+
+        .output-box {
+            font-size: 1.15rem;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            font-family: monospace;
+            background: #1e293b;
+            color: #f8fafc;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <div class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-blue-800 mb-4"><i class="fas fa-comments-dollar mr-3"></i>Générateur de Causeries Mathématiques</h1>
+            <p class="text-lg text-gray-600 max-w-3xl mx-auto">Créez des situations d'apprentissage interactives, visuellement parfaites et alignées avec le PFEQ pour le primaire.</p>
+        </div>
+
+        <form id="generatorForm">
+            <!-- ONGLET 1 & 2 : Niveau et Concepts -->
+            <div class="section-card">
+                <div class="section-header"><i class="fas fa-graduation-cap"></i> Onglets 1 & 2 : Niveau scolaire et Concepts</div>
+                <div class="section-body">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <div>
+                            <label class="font-semibold text-gray-700">Cycle :</label>
+                            <select id="cycle" class="form-select" required onchange="updateAnnees()">
+                                <option value="" disabled selected>Choisir un cycle...</option>
+                                <option value="1">Cycle 1 (1re ou 2e année)</option>
+                                <option value="2">Cycle 2 (3e ou 4e année)</option>
+                                <option value="3">Cycle 3 (5e ou 6e année)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="font-semibold text-gray-700">Année :</label>
+                            <select id="annee" class="form-select" disabled required onchange="renderConcepts()">
+                                <option value="" disabled selected>Choisir d'abord un cycle...</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div id="concepts-container" class="hidden bg-gray-50 p-4 rounded-lg border border-gray-200 h-96 overflow-y-auto">
+                        <p class="text-sm text-gray-500 mb-4 italic">Cochez les concepts à intégrer. Code couleur automatique : <span class="text-blue-600">Bleu (votre année)</span>, <b>Gras (autre année du cycle)</b>, <span class="text-gray-400">Gris (cycles précédents révisables)</span>.</p>
+                        <div id="concepts-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ONGLET 3 : Comment animer -->
+            <div class="section-card">
+                <div class="section-header"><i class="fas fa-users"></i> Onglet 3 : Comment animer la causerie</div>
+                <div class="section-body">
+                    <select id="animation" class="form-select" required>
+                        <option value="" disabled selected>Choisir une méthode d'animation...</option>
+                        <optgroup label="Animations classiques">
+                            <option value="Pense-parle-partage">Pense-parle-partage : l'élève réfléchit seul, partage, puis discute.</option>
+                            <option value="Signe de la main">Signe de la main : l'élève lève la main pour montrer son choix/stratégie.</option>
+                        </optgroup>
+                        <optgroup label="Déplacements dans la classe">
+                            <option value="Zones de réponse">Zones de réponse : se déplacer dans des coins Vrai/Faux/Je ne sais pas.</option>
+                            <option value="Ligne numérique humaine">Ligne numérique humaine : se placer sur une ligne au sol.</option>
+                        </optgroup>
+                        <optgroup label="Échanges en binômes ou petits groupes">
+                            <option value="Parler-passer">Parler-passer : un élève explique, l'autre reformule, puis changement.</option>
+                            <option value="Rotations rapides">Rotations rapides : parler avec différents partenaires toutes les 2 minutes.</option>
+                        </optgroup>
+                        <optgroup label="Supports visuels et manipulations">
+                            <option value="Cartes ou étiquettes">Cartes ou étiquettes : placer des cartes au tableau.</option>
+                            <option value="Tableau collaboratif">Tableau collaboratif : utiliser tableau blanc, post-its pour illustrer.</option>
+                        </optgroup>
+                        <optgroup label="Activités ludiques et interactives">
+                            <option value="Vote avec jetons">Vote avec jetons : placer un jeton sur sa stratégie préférée.</option>
+                            <option value="Défis chronométrés">Défis chronométrés : résoudre un mini-problème puis comparer.</option>
+                            <option value="Mini-débats">Mini-débats : deux élèves défendent une stratégie, la classe vote.</option>
+                        </optgroup>
+                        <optgroup label="Outils numériques">
+                            <option value="Applications interactives">Applications interactives : quiz, sondages instantanés.</option>
+                            <option value="Annotations d'images">Annotations d'images ou schémas : ajouter idées sur le visuel projeté.</option>
+                        </optgroup>
+                        <optgroup label="Rituels de réflexion">
+                            <option value="Cartes Je me questionne">Cartes « Je me questionne » : écrire une question et y répondre collectivement.</option>
+                            <option value="Étoiles et flèches">Étoiles et flèches : étoile sur stratégie efficace, flèche sur étape à clarifier.</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </div>
+
+            <!-- ONGLET 4 : Type de causerie -->
+            <div class="section-card">
+                <div class="section-header"><i class="fas fa-shapes"></i> Onglet 4 : Type de causerie</div>
+                <div class="section-body">
+                    <select id="type_causerie" class="form-select" required>
+                        <option value="" disabled selected>Choisir le type de causerie...</option>
+                        <option value="1_Trouver_lintrus">1. Trouver l’intrus (Nécessite 4 images obligatoires)</option>
+                        <option value="2_Estimation_mystere">2. Estimation mystère (Nécessite une image avec décompte)</option>
+                        <option value="3_Image_question">3. Image (question en lien avec l’image)</option>
+                        <option value="4_Image_creer_questions">4. Image (amener les élèves à trouver des questions)</option>
+                        <option value="5_Que_choisirais_tu">5. Que choisirais-tu ? (Nécessite 2 à 3 images obligatoires)</option>
+                        <option value="6_Calcul_mental">6. Calcul mental</option>
+                        <option value="7_Pareil_different">7. Pareil, mais différent (Nécessite 2 images obligatoires)</option>
+                        <option value="8_Toujours_parfois_jamais">8. Toujours-parfois-jamais (Analyse d'affirmation ou image)</option>
+                        <option value="9_Trouver_erreur">9. Trouver l’erreur (Nécessite 4 images obligatoires)</option>
+                        <option value="10_Enigme">10. Énigme (Casse-tête logique)</option>
+                        <option value="11_Parlons_cubes">11. Parlons cubes / volume (Nécessite des solides en cubeunités)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- ONGLET 5 & 6 : Support et Amorce -->
+            <div class="section-card">
+                <div class="section-header"><i class="fas fa-image"></i> Onglets 5 & 6 : Support visuel et Amorce</div>
+                <div class="section-body grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="font-semibold text-gray-700">Style visuel de l'IA :</label>
+                        <select id="style_visuel" class="form-select" required onchange="toggleDiagrammeOpts()">
+                            <option value="" disabled selected>Choisir un style...</option>
+                            <option value="Cartoon">Cartoon</option>
+                            <option value="Image réaliste">Image Réaliste</option>
+                            <option value="Schémas">Schémas</option>
+                            <option value="Figures géométriques">Image de Figures géométriques (polygones, solides...)</option>
+                            <option value="Diagramme">Image de Diagramme</option>
+                            <option value="Plan cartésien">Image de Plan cartésien</option>
+                            <option value="Dynamite">Image dynamite</option>
+                            <option value="Dessin">Dessin</option>
+                            <option value="Cinématique">Image cinématique</option>
+                            <option value="Technicolor">Image technicolor</option>
+                            <option value="Surréaliste">Image surréaliste</option>
+                            <option value="Mystère">Image mystère</option>
+                        </select>
+                        <select id="sous_style_diagramme" class="form-select hidden mt-2">
+                            <option value="Pictogramme">Pictogramme</option>
+                            <option value="Diagramme à bandes">Diagramme à bandes</option>
+                            <option value="Diagramme à ligne brisée">Diagramme à ligne brisée</option>
+                            <option value="Diagramme circulaire">Diagramme circulaire</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-semibold text-gray-700">Type de support d'amorce :</label>
+                        <select id="categorie_amorce" class="form-select" required onchange="updateAmorces()">
+                            <option value="" disabled selected>Catégorie d'amorce...</option>
+                            <option value="visuel">Support visuel</option>
+                            <option value="textuel">Stimulus textuels</option>
+                            <option value="manipulable">Stimulus manipulables</option>
+                            <option value="numerique">Stimulus numériques</option>
+                            <option value="comparatif">Stimulus comparatifs ou questionneurs</option>
+                        </select>
+                        <select id="sous_categorie_amorce" class="form-select mt-2 hidden" required>
+                            <!-- Rempli en JS -->
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ONGLET 7 : Lieu et Thème -->
+            <div class="section-card">
+                <div class="section-header"><i class="fas fa-map-marker-alt"></i> Onglet 7 : Lieu et Thème</div>
+                <div class="section-body grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="font-semibold text-gray-700 mb-2 block">Lieu :</label>
+                        <select id="lieu" class="form-select" onchange="checkAutre('lieu')">
+                            <option value="Laisser l'IA décider">Laisser l'IA décider</option>
+                            <optgroup label="À l'école">
+                                <option value="Dans l'école">Dans l'école</option>
+                                <option value="Cour de récréation">Cour de récréation</option>
+                                <option value="Gymnase">Gymnase</option>
+                                <option value="Dans la classe">Dans la classe</option>
+                                <option value="Cafétéria">Cafétéria</option>
+                            </optgroup>
+                            <optgroup label="À l'extérieur">
+                                <option value="Sortie au zoo">Sortie au zoo</option>
+                                <option value="Parc d'attraction">Parc d'attraction</option>
+                                <option value="Magasinage/boutique">Magasinage/boutique</option>
+                                <option value="Épicerie">Épicerie</option>
+                                <option value="Bibliothèque">Bibliothèque</option>
+                            </optgroup>
+                            <option value="Autre">Autre (préciser)</option>
+                        </select>
+                        <input type="text" id="lieu_autre" class="form-input hidden mt-2" placeholder="Précisez le lieu...">
+                    </div>
+                    <div>
+                        <label class="font-semibold text-gray-700 mb-2 block">Thème :</label>
+                        <select id="theme" class="form-select" onchange="checkAutre('theme')">
+                            <option value="Laisser l'IA décider">Laisser l'IA décider</option>
+                            <option value="Une visite de zoo">Une visite de zoo</option>
+                            <option value="Le Marché">Le Marché</option>
+                            <option value="La ferme">La ferme</option>
+                            <option value="Une fête d’anniversaire">Une fête d’anniversaire</option>
+                            <option value="Un voyage en train">Un voyage en train</option>
+                            <option value="La météo">La météo</option>
+                            <option value="Le jardinage">Le jardinage</option>
+                            <option value="Un pique-nique">Un pique-nique</option>
+                            <option value="Une course à vélo">Une course à vélo</option>
+                            <option value="Une journée au parc">Une journée au parc</option>
+                            <option value="La cuisine">La cuisine</option>
+                            <option value="La collecte de déchets">La collecte de déchets</option>
+                            <option value="Les animaux">Les animaux</option>
+                            <option value="Un carnaval">Un carnaval</option>
+                            <option value="Une chasse au trésor">Une chasse au trésor</option>
+                            <option value="La construction d’une cabane">La construction d’une cabane</option>
+                            <option value="Le supermarché">Le supermarché</option>
+                            <option value="L’exploration spatiale">L’exploration spatiale</option>
+                            <option value="Les saisons">Les saisons</option>
+                            <option value="La nature">La nature</option>
+                            <option value="Le sport">Le sport</option>
+                            <option value="Le théâtre">Le théâtre</option>
+                            <option value="Un spectacle de classe">Un spectacle de classe</option>
+                            <option value="Magasin de jouets">Magasin de jouets</option>
+                            <option value="Trajet pour se rendre à l’école">Trajet pour se rendre à l’école</option>
+                            <option value="Atelier d’arts plastiques">Atelier d’arts plastiques</option>
+                            <option value="Alimentations">Alimentations</option>
+                            <option value="Camping">Camping</option>
+                            <option value="L’automne">L’automne</option>
+                            <option value="L’hiver">L’hiver</option>
+                            <option value="Noël">Noël</option>
+                            <option value="Pâques">Pâques</option>
+                            <option value="La Saint-Valentin">La Saint-Valentin</option>
+                            <option value="La saison estivale">La saison estivale</option>
+                            <option value="Le printemps">Le printemps</option>
+                            <option value="l’Halloween">l’Halloween</option>
+                            <option value="La cabane à sucre">La cabane à sucre</option>
+                            <option value="Autre">Autre (préciser)</option>
+                        </select>
+                        <input type="text" id="theme_autre" class="form-input hidden mt-2" placeholder="Précisez le thème...">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ONGLET 8 : Langage -->
+            <div class="section-card">
+                <div class="section-header"><i class="fas fa-language"></i> Onglet 8 : Niveau de langage (PFEQ)</div>
+                <div class="section-body">
+                    <select id="langage" class="form-select" required>
+                        <option value="" disabled selected>Choisir le niveau de langage...</option>
+                        <option value="Très simple">Très simple (1re-2e année) : Phrases courtes, vocabulaire PFEQ très simple, quotidien.</option>
+                        <option value="Simple">Simple (3e-4e année) : Phrases moyennes, introduction termes PFEQ progressifs.</option>
+                        <option value="Standard">Standard (5e-6e année) : Vocabulaire PFEQ précis, explications détaillées étape par étape.</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-4 mt-8 mb-12">
+                <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-xl transition duration-200 shadow-lg text-lg">
+                    <i class="fas fa-magic mr-2"></i> Générer la super requête
+                </button>
+                <button type="button" onclick="resetForm()" class="bg-white border-2 border-gray-300 hover:bg-gray-100 text-gray-800 font-bold py-4 px-6 rounded-xl transition duration-200 shadow-sm text-lg">
+                    <i class="fas fa-trash-alt mr-2"></i> Effacer / Réinitialiser
+                </button>
+            </div>
+        </form>
+
+        <!-- ZONE DE RÉSULTAT -->
+        <div id="resultSection" class="hidden mb-16">
+            <div class="bg-white rounded-xl shadow-2xl overflow-hidden border-4 border-green-500">
+                <div class="bg-green-100 text-green-900 p-6 border-b border-green-300 flex flex-col md:flex-row justify-between items-center gap-4">
+                    <h2 class="text-2xl font-bold"><i class="fas fa-check-circle mr-2"></i>Requête Générée (Cerveau de l'IA)</h2>
+                    <button onclick="copyToClipboard()" id="copyBtn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-lg transition shadow-md text-lg w-full md:w-auto">
+                        <i class="fas fa-copy mr-2"></i> Copier la requête
+                    </button>
+                </div>
+                <div class="p-0">
+                    <div id="outputText" class="output-box"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- DONNÉES DES CONCEPTS (Logique de finalisation par cycle) ---
+        // Format: { titre: "", cycles_vises: [1,2,3], year1: bool, year2: bool (pour simuler la séparation dans le cycle) }
+        const conceptsData = [
+            { cat: "A. ARITHMÉTIQUE (Nombres et Opérations)", sub: "1. Nombres naturels", items: [
+                { t: "Compter ou réciter la comptine des nombres par ordre croissant (1er cycle)", cycles: [1], y1: true },
+                { t: "Compter ou réciter la comptine par ordre décroissant (1er cycle)", cycles: [1], y1: false },
+                { t: "Compter par bonds (1er et 2e cycles)", cycles: [1,2], y1: true },
+                { t: "Dénombrer des collections réelles ou dessinées (1er cycle)", cycles: [1], y1: true },
+                { t: "Lire et écrire tout nombre naturel (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: true },
+                { t: "Représenter des nombres naturels : accent mis sur le groupement (1er cycle)", cycles: [1], y1: false },
+                { t: "Représenter des nombres naturels : accent mis sur l’échange (base 10) (1er et 2e cycles)", cycles: [1,2], y1: false },
+                { t: "Représenter des nombres naturels : accent mis sur la valeur de position (1er et 2e cycles)", cycles: [1,2], y1: false },
+                { t: "Représenter la puissance d’un nombre naturel (3e cycle)", cycles: [3], y1: true },
+                { t: "Composer et décomposer un nombre naturel (1er et 2e cycles)", cycles: [1,2], y1: true },
+                { t: "Reconnaître des expressions équivalentes (ex: 52 = 40 + 12) (1er cycle)", cycles: [1], y1: false },
+                { t: "Comparer entre eux des nombres naturels (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: true },
+                { t: "Ordonner des nombres naturels (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: false },
+                { t: "Décrire des régularités numériques (ex: pairs/impairs, divisibilité) (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: false },
+                { t: "Situer des nombres naturels sur un axe (droite numérique) (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: true },
+                { t: "Identifier les propriétés des nombres naturels (pair, impair, premier, composé) (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: false },
+                { t: "Classifier des nombres naturels de diverses façons (2e cycle)", cycles: [2], y1: true },
+                { t: "Faire une approximation d’une collection (estimer) (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: false }
+            ]},
+            { cat: "A. ARITHMÉTIQUE (Nombres et Opérations)", sub: "2. Fractions", items: [
+                { t: "Reconnaître des fractions provenant de la vie courante (2e cycle)", cycles: [2], y1: true },
+                { t: "Représenter une fraction de différentes façons (partie d'un tout/collection) (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Associer une fraction à une partie d’un tout ou d'une collection (2e cycle)", cycles: [2], y1: false },
+                { t: "Reconnaître les différents sens de la fraction (partage, division, rapport) (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Distinguer le rôle du numérateur et du dénominateur (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Lire et écrire une fraction (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Comparer une fraction à 0, à ½ ou à 1 (2e cycle)", cycles: [2], y1: false },
+                { t: "Vérifier l’équivalence de deux fractions (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Associer un nombre décimal ou un pourcentage à une fraction (3e cycle)", cycles: [3], y1: true },
+                { t: "Ordonner des fractions (dénominateurs identiques ou multiples) (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Situer des fractions sur un axe (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Reconnaître des fractions irréductibles (3e cycle)", cycles: [3], y1: false }
+            ]},
+            { cat: "A. ARITHMÉTIQUE (Nombres et Opérations)", sub: "3. Nombres décimaux", items: [
+                { t: "Représenter des nombres décimaux (matériel concret ou dessins) (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Reconnaître des représentations équivalentes de nombres décimaux (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Lire et écrire des nombres écrits en notation décimale (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Reconnaître le rôle de la virgule et la valeur de position (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Composer et décomposer un nombre décimal (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Reconnaître des expressions numériques équivalentes (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Situer des nombres décimaux sur un axe (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Comparer entre eux des nombres décimaux (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Faire une approximation (arrondir, tronquer) (3e cycle)", cycles: [3], y1: true },
+                { t: "Ordonner des nombres décimaux (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Associer une fraction ou un pourcentage à un nombre décimal (2e et 3e cycles)", cycles: [2,3], y1: false }
+            ]},
+            { cat: "A. ARITHMÉTIQUE (Nombres et Opérations)", sub: "4. Nombres entiers (Relatifs) & 5. Opérations", items: [
+                { t: "Représenter des nombres entiers (3e cycle)", cycles: [3], y1: true },
+                { t: "Lire et écrire des nombres entiers (3e cycle)", cycles: [3], y1: true },
+                { t: "Situer des nombres entiers sur un axe (3e cycle)", cycles: [3], y1: false },
+                { t: "Comparer et ordonner des nombres entiers (3e cycle)", cycles: [3], y1: false },
+                { t: "Reconnaître l’opération (addition, soustraction, mult., div.) à effectuer (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: true },
+                { t: "Traduire une situation d'addition ou de soustraction (1er cycle)", cycles: [1], y1: true },
+                { t: "Traduire une situation par une composition de transformations (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Traduire une situation de multiplication ou division (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Établir la relation d’égalité entre des expressions numériques (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: false },
+                { t: "Déterminer des équivalences numériques (commutativité, associativité) (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: false },
+                { t: "Déterminer des équivalences (distributivité) (3e cycle)", cycles: [3], y1: true },
+                { t: "Traduire une situation par une suite d’opérations (chaînes d'opérations) (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Tables d'addition (0+0 à 10+10) et soustractions correspondantes (1er cycle)", cycles: [1], y1: true },
+                { t: "Tables de multiplication (0 x 0 à 10 x 10) et divisions correspondantes (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Addition et soustraction de nombres naturels (1er et 2e cycles)", cycles: [1,2], y1: true },
+                { t: "Multiplication et division de nombres naturels (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Addition et soustraction de nombres décimaux (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Multiplication et division de nombres décimaux (3e cycle)", cycles: [3], y1: false }
+            ]},
+            { cat: "B. GÉOMÉTRIE", sub: "Espace, Solides, Figures planes, Frises", items: [
+                { t: "Se repérer et repérer des objets dans l’espace (relations spatiales) (1er cycle)", cycles: [1], y1: true },
+                { t: "Effectuer des activités de repérage sur un plan, une carte ou une grille (1er et 2e cycles)", cycles: [1,2], y1: false },
+                { t: "Se repérer dans le plan cartésien (1er quadrant) (2e cycle)", cycles: [2], y1: true },
+                { t: "Se repérer dans le plan cartésien (4 quadrants) (3e cycle)", cycles: [3], y1: true },
+                { t: "Comparer des objets de l'environnement à des solides (1er cycle)", cycles: [1], y1: true },
+                { t: "Identifier des solides (boule, cube, cylindre, cône, prisme, pyramide) (1er cycle)", cycles: [1], y1: false },
+                { t: "Décrire des solides (faces, sommets, arêtes) (2e cycle)", cycles: [2], y1: true },
+                { t: "Comparer et construire des solides (1er et 2e cycles)", cycles: [1,2], y1: false },
+                { t: "Identifier le développement de solides (prisme et pyramide) (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Associer un solide à son développement (et vice-versa) (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Tester la relation d'Euler (3e cycle)", cycles: [3], y1: false },
+                { t: "Identifier des figures planes (carré, rectangle, triangle, cercle, losange) (1er cycle)", cycles: [1], y1: true },
+                { t: "Décrire des figures planes (côtés, sommets, angles) (2e cycle)", cycles: [2], y1: true },
+                { t: "Classifier les polygones (convexes, non convexes) (2e cycle)", cycles: [2], y1: false },
+                { t: "Classifier les quadrilatères (trapèze, parallélogramme, rectangle, losange, carré) (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Classifier les triangles (scalène, isocèle, équilatéral, rectangle) (3e cycle)", cycles: [3], y1: true },
+                { t: "Décrire le cercle (rayon, diamètre, circonférence, angle au centre) (3e cycle)", cycles: [3], y1: false },
+                { t: "Identifier des régularités dans une frise ou un dallage (1er cycle)", cycles: [1], y1: true },
+                { t: "Poursuivre une frise ou un dallage (1er cycle)", cycles: [1], y1: false },
+                { t: "Produire des frises et des dallages (réflexion) (2e cycle)", cycles: [2], y1: true },
+                { t: "Produire des frises et des dallages (translation, rotation) (3e cycle)", cycles: [3], y1: true }
+            ]},
+            { cat: "C. MESURE", sub: "Longueurs, Surfaces, Volumes, Angles, Temps", items: [
+                { t: "Estimer et mesurer avec des unités non conventionnelles (1er cycle)", cycles: [1], y1: true },
+                { t: "Estimer et mesurer avec des unités conventionnelles (m, dm, cm, mm, km) (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: false },
+                { t: "Établir des relations entre les unités de mesure de longueur (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Calculer le périmètre de figures planes (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Estimer et mesurer la surface avec des unités non conventionnelles (2e cycle)", cycles: [2], y1: true },
+                { t: "Estimer et mesurer la surface avec des unités conventionnelles (m2, dm2, cm2) (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Calculer l’aire de rectangles, carrés, triangles (3e cycle)", cycles: [3], y1: true },
+                { t: "Estimer et mesurer le volume avec des unités non conventionnelles (2e cycle)", cycles: [2], y1: true },
+                { t: "Estimer et mesurer le volume avec des unités conventionnelles (m3, dm3, cm3) (3e cycle)", cycles: [3], y1: true },
+                { t: "Calculer le volume de prismes droits (3e cycle)", cycles: [3], y1: false },
+                { t: "Comparer des angles (droit, aigu, obtus) (2e cycle)", cycles: [2], y1: true },
+                { t: "Estimer et mesurer des angles en degrés (3e cycle)", cycles: [3], y1: true },
+                { t: "Estimer et mesurer la capacité (L, mL) (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Estimer et mesurer la masse (kg, g) (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Établir des relations entre les unités de mesure (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Estimer et mesurer le temps (unités conventionnelles) (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: true },
+                { t: "Établir des relations entre les unités de temps (2e et 3e cycles)", cycles: [2,3], y1: false },
+                { t: "Estimer et mesurer la température (°C) (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: false }
+            ]},
+            { cat: "D. STATISTIQUE ET PROBABILITÉ", sub: "Statistique, Probabilité", items: [
+                { t: "Formuler des questions d’enquête (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: true },
+                { t: "Collecter, décrire et organiser des données (1er, 2e et 3e cycles)", cycles: [1,2,3], y1: false },
+                { t: "Interpréter des données à l'aide d'un tableau, pictogramme ou diagramme à bandes (1er et 2e cycles)", cycles: [1,2], y1: true },
+                { t: "Interpréter des données à l'aide d'un diagramme à ligne brisée (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Interpréter des données à l'aide d'un diagramme circulaire (3e cycle)", cycles: [3], y1: true },
+                { t: "Calculer et interpréter la moyenne arithmétique (3e cycle)", cycles: [3], y1: false },
+                { t: "Expérimenter des activités liées au hasard (prédictions qualitatives) (1er cycle)", cycles: [1], y1: true },
+                { t: "Dénombrer les résultats possibles d’une expérience aléatoire (2e et 3e cycles)", cycles: [2,3], y1: true },
+                { t: "Calculer la probabilité d’un événement (prédictions quantitatives) (3e cycle)", cycles: [3], y1: false },
+                { t: "Comparer des résultats théoriques et expérimentaux (3e cycle)", cycles: [3], y1: false }
+            ]}
+        ];
+
+        // --- LOGIQUE ONGLET 1 & 2 ---
+        function updateAnnees() {
+            const cycle = document.getElementById('cycle').value;
+            const anneeSelect = document.getElementById('annee');
+            anneeSelect.innerHTML = '<option value="" disabled selected>Choisir une année...</option>';
+            anneeSelect.disabled = false;
+            
+            if (cycle === "1") {
+                anneeSelect.innerHTML += '<option value="1">1re année du primaire</option><option value="2">2e année du primaire</option>';
+            } else if (cycle === "2") {
+                anneeSelect.innerHTML += '<option value="3">3e année du primaire</option><option value="4">4e année du primaire</option>';
+            } else if (cycle === "3") {
+                anneeSelect.innerHTML += '<option value="5">5e année du primaire</option><option value="6">6e année du primaire</option>';
+            }
+            document.getElementById('concepts-container').classList.add('hidden');
+        }
+
+        function renderConcepts() {
+            const cycleSel = parseInt(document.getElementById('cycle').value);
+            const anneeStr = document.getElementById('annee').value;
+            if(!anneeStr) return;
+            const annee = parseInt(anneeStr);
+            // Déterminer si l'année choisie est la 1re ou 2e du cycle sélectionné
+            const isYear1OfCycle = (annee % 2 !== 0); 
+
+            const container = document.getElementById('concepts-list');
+            container.innerHTML = '';
+            document.getElementById('concepts-container').classList.remove('hidden');
+
+            conceptsData.forEach(catData => {
+                let catHtml = `<div class="concept-category">${catData.cat}</div><div class="concept-subcategory">${catData.sub}</div>`;
+                let hasVisibleItems = false;
+                let itemsHtml = '';
+
+                catData.items.forEach((item, index) => {
+                    let textClass = 'cycle-futur'; // Caché par défaut si futur
+                    let isDisabled = false;
+
+                    if (item.cycles.includes(cycleSel)) {
+                        // Concept du cycle actuel
+                        if ((item.y1 && isYear1OfCycle) || (!item.y1 && !isYear1OfCycle)) {
+                            textClass = 'annee-actuelle'; // Bleu
+                        } else {
+                            textClass = 'autre-annee-cycle'; // Gras
+                        }
+                        hasVisibleItems = true;
+                    } else if (Math.min(...item.cycles) < cycleSel) {
+                        // Concept d'un cycle précédent (permis mais gris/moins foncé)
+                        textClass = 'cycle-precedent';
+                        hasVisibleItems = true;
+                    }
+
+                    if (textClass !== 'cycle-futur') {
+                        itemsHtml += `
+                            <label class="concept-item ${textClass}">
+                                <input type="checkbox" name="concept" value="${item.t}">
+                                <span>${item.t}</span>
+                            </label>
+                        `;
+                    }
+                });
+
+                if (hasVisibleItems) {
+                    container.innerHTML += catHtml + itemsHtml;
+                }
+            });
+        }
+
+        // --- LOGIQUE ONGLET 5 & 6 ---
+        function toggleDiagrammeOpts() {
+            const style = document.getElementById('style_visuel').value;
+            const diagOpts = document.getElementById('sous_style_diagramme');
+            if (style === "Diagramme") {
+                diagOpts.classList.remove('hidden');
+            } else {
+                diagOpts.classList.add('hidden');
+            }
+        }
+
+        const amorces = {
+            "visuel": ["Images fixes : photos, illustrations, scènes du quotidien", "Schémas et diagrammes : tableaux, graphiques", "Figures géométriques : formes, constructions, cubes 3D", "Infographies : représentations visuelles", "Tableaux numériques ou à main"],
+            "textuel": ["Phrases mathématiques : questions ouvertes ou affirmations", "Énigmes ou casse-têtes", "Problèmes contextuels", "Affirmations (exemple : vrai ou faux)"],
+            "manipulable": ["Objets physiques : cubes, blocs, jetons, etc.", "Cartes et étiquettes : nombres, symboles", "Lignes numériques ou bandes graduées", "Matériel géométrique : compas, règles, solides"],
+            "numerique": ["Applications interactives : Quiz, sondages", "Animations ou vidéos courtes", "Tableaux collaboratifs en ligne"],
+            "comparatif": ["Paire d’éléments à comparer : Pareil, mais différent", "Choix multiples : Que choisirais-tu ?", "Exemples avec erreurs : Trouver l’erreur"]
+        };
+
+        function updateAmorces() {
+            const cat = document.getElementById('categorie_amorce').value;
+            const sub = document.getElementById('sous_categorie_amorce');
+            sub.innerHTML = '';
+            if (cat && amorces[cat]) {
+                amorces[cat].forEach(opt => {
+                    sub.innerHTML += `<option value="${opt}">${opt}</option>`;
+                });
+                sub.classList.remove('hidden');
+            } else {
+                sub.classList.add('hidden');
+            }
+        }
+
+        function checkAutre(id) {
+            const val = document.getElementById(id).value;
+            const inputAutre = document.getElementById(id + '_autre');
+            if (val === 'Autre') {
+                inputAutre.classList.remove('hidden');
+            } else {
+                inputAutre.classList.add('hidden');
+            }
+        }
+
+        // --- GÉNÉRATION DE LA REQUÊTE ---
+        document.getElementById('generatorForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            // Collecte des concepts
+            const concepts = Array.from(document.querySelectorAll('input[name="concept"]:checked')).map(cb => cb.value);
+            if(concepts.length === 0) {
+                alert("Veuillez sélectionner au moins un concept mathématique.");
+                return;
+            }
+
+            const cycle = document.getElementById('cycle').options[document.getElementById('cycle').selectedIndex].text;
+            const annee = document.getElementById('annee').options[document.getElementById('annee').selectedIndex].text;
+            const animation = document.getElementById('animation').value;
+            
+            const typeCauserieRaw = document.getElementById('type_causerie').value;
+            const typeCauserieText = document.getElementById('type_causerie').options[document.getElementById('type_causerie').selectedIndex].text;
+            
+            let styleVisuel = document.getElementById('style_visuel').value;
+            if(styleVisuel === "Diagramme") styleVisuel += " (" + document.getElementById('sous_style_diagramme').value + ")";
+            
+            const categorieAmorce = document.getElementById('categorie_amorce').options[document.getElementById('categorie_amorce').selectedIndex].text;
+            const amorce = document.getElementById('sous_categorie_amorce').value;
+
+            let lieu = document.getElementById('lieu').value;
+            if (lieu === 'Autre') lieu = document.getElementById('lieu_autre').value || "Lieu non précisé";
+            
+            let theme = document.getElementById('theme').value;
+            if (theme === 'Autre') theme = document.getElementById('theme_autre').value || "Thème non précisé";
+
+            const langage = document.getElementById('langage').value;
+
+            // Règles spécifiques selon le type de causerie (Cerveau de l'IA)
+            let metaCauserie = "";
+            if (typeCauserieRaw === "1_Trouver_lintrus") {
+                metaCauserie = "RÈGLE STRICTE (Trouver l'intrus) : Tu DOIS obligatoirement générer 4 images/visuels cliquables en tant que boutons. L'élève doit pouvoir cliquer pour obtenir des explications. Toutes les images peuvent être de bonnes réponses selon l'argumentation.";
+            } else if (typeCauserieRaw === "2_Estimation_mystere") {
+                metaCauserie = "RÈGLE STRICTE (Estimation mystère) : Tu DOIS obligatoirement inclure une image représentant un décompte ou des éléments de comptage. Utilise ta créativité pour présenter les explications via des boutons/onglets.";
+            } else if (typeCauserieRaw === "5_Que_choisirais_tu") {
+                metaCauserie = "RÈGLE STRICTE (Que choisirais-tu) : Tu DOIS obligatoirement inclure deux à trois images pour ce type de causerie.";
+            } else if (typeCauserieRaw === "7_Pareil_different") {
+                metaCauserie = "RÈGLE STRICTE (Pareil, mais différent) : Tu DOIS obligatoirement inclure exactement deux images pour permettre la comparaison.";
+            } else if (typeCauserieRaw === "9_Trouver_erreur") {
+                metaCauserie = "RÈGLE STRICTE (Trouver l'erreur) : Tu DOIS obligatoirement inclure 4 images/visuels. Toutes les images peuvent représenter une réponse logique selon l'explication de l'élève.";
+            } else if (typeCauserieRaw === "11_Parlons_cubes") {
+                metaCauserie = "RÈGLE STRICTE (Parlons cubes) : Tu DOIS obligatoirement inclure des visuels de solides pour le calcul du volume en cubeunités.";
+            } else {
+                metaCauserie = "RÈGLE : Les éléments visuels doivent être présentés sous forme d'images parfaites (ou SVG interactif), avec des boutons cliquables menant à des explications d'élèves fictifs.";
+            }
+
+            // Construction de la super requête
+            const prompt = `Agis en tant qu'expert en didactique des mathématiques, créateur professionnel d'activités selon le PFEQ (Programme de formation de l'école québécoise) au primaire.
+Tu agis comme un maître bâtisseur. Les fondations de cette causerie reposent sur la qualité de l'image ou du support interactif que tu vas générer.
+
+L'objectif est de stimuler le raisonnement, le langage mathématique et la discussion entre élèves.
+Une causerie mathématique est un moment d'échange structuré où les élèves observent un stimulus, expliquent leurs stratégies et comparent leurs démarches.
+
+=== PARAMÈTRES CHOISIS PAR L'ENSEIGNANT ===
+- Niveau : ${annee} (${cycle})
+- Concepts mathématiques ciblés : 
+  * ${concepts.join('\n  * ')}
+- Type de causerie : ${typeCauserieText}
+- Méthode d'animation : ${animation}
+- Style visuel exigé pour les images générées par l'IA : ${styleVisuel}
+- Type de support (amorce) : ${categorieAmorce} -> ${amorce}
+- Contexte/Lieu : ${lieu}
+- Thème : ${theme}
+
+=== INSTRUCTION DE NIVEAU DE LANGAGE (PFEQ) ===
+Génère cette causerie mathématique en utilisant le niveau de langage sélectionné : "${langage}".
+Adapte rigoureusement aux élèves de ce niveau en respectant à la lettre le langage mathématique officiel du PFEQ. Ajuste le vocabulaire (ex: angle droit, polygone convexe, valeur de position, etc.), la longueur des phrases et la complexité des explications des élèves fictifs selon ce niveau.
+
+=== 🧠 CERVEAU DE L'IA : MÉTA-CONSIGNES STRICTES ===
+1. AUCUNE BONNE RÉPONSE UNIQUE : Toutes les situations doivent permettre toutes les réponses possibles, tant et pour autant que la réflexion et l'explication de l'élève sont adéquates et logiques. Ne jamais suggérer de données mathématiques claires qui résolvent le problème (ex: pour une estimation, montre l'image sans dévoiler les quantités exactes). Les questions posées DOIVENT être ouvertes.
+2. DÉMARCHE D'ANIMATION : Ta réponse DOIT contenir une démarche pas à pas en lien direct avec la méthode d'animation choisie (${animation}).
+3. ${metaCauserie}
+4. STYLE VISUEL (${styleVisuel}) : Il est impératif que le style d'image choisi soit parfaitement respecté.
+
+=== FORMAT DU RÉSULTAT FINAL ATTENDU ===
+Tu dois structurer ta réponse finale en DEUX PARTIES distinctes.
+
+** PARTIE 1 : Support visuel et interface interactive (HTML/SVG) **
+- Génère un code HTML complet, professionnel et esthétiquement parfait.
+- Les élèves doivent pouvoir réfléchir et interagir : inclus des boutons qui révèlent des stratégies d'élèves (avec vocabulaire PFEQ).
+- IMPORTANT : Le code doit inclure un bouton "Guide (pas à pas)" bien en évidence. Ce bouton doit mener ou afficher un document/une page d'explications de la démarche pour l'enseignant.
+- Exigences graphiques : Titres clairs, proportions exactes. Si tu utilises du code, utilise du SVG vectoriel pur. Si tu agis comme un générateur d'images, intègre parfaitement les visuels réalistes/dessins selon le style demandé.
+
+** PARTIE 2 : Guide pas à pas de l'enseignant (Texte Markdown) **
+- Fournis un guide complet pour l'enseignant, prêt à être copié dans Word (pas de code HTML ici).
+- Inclus : Objectifs, Description de l'activité, Questions ouvertes à poser aux élèves pour stimuler la réflexion, Vocabulaire PFEQ attendu, et Exemples de phrases typiques d'élèves.`;
+
+            // Affichage
+            const outputElement = document.getElementById('outputText');
+            outputElement.textContent = prompt;
+            
+            const resultSection = document.getElementById('resultSection');
+            resultSection.classList.remove('hidden');
+            resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            
+            // Réinitialiser le bouton copier
+            const copyBtn = document.getElementById('copyBtn');
+            copyBtn.innerHTML = '<i class="fas fa-copy mr-2"></i> Copier la requête';
+            copyBtn.classList.replace('bg-green-800', 'bg-green-600');
+        });
+
+        function resetForm() {
+            document.getElementById('generatorForm').reset();
+            document.getElementById('concepts-container').classList.add('hidden');
+            document.getElementById('annee').disabled = true;
+            document.getElementById('annee').innerHTML = '<option value="" disabled selected>Choisir d\'abord un cycle...</option>';
+            document.getElementById('resultSection').classList.add('hidden');
+            document.getElementById('sous_style_diagramme').classList.add('hidden');
+            document.getElementById('sous_categorie_amorce').classList.add('hidden');
+            document.getElementById('lieu_autre').classList.add('hidden');
+            document.getElementById('theme_autre').classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function copyToClipboard() {
+            const textToCopy = document.getElementById('outputText').textContent;
+            
+            const textArea = document.createElement("textarea");
+            textArea.value = textToCopy;
+            textArea.style.position = "fixed";
+            textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    const copyBtn = document.getElementById('copyBtn');
+                    copyBtn.innerHTML = '<i class="fas fa-check mr-2"></i> Requête Copiée !';
+                    copyBtn.classList.replace('bg-green-600', 'bg-green-800');
+                    
+                    setTimeout(() => {
+                        copyBtn.innerHTML = '<i class="fas fa-copy mr-2"></i> Copier la requête';
+                        copyBtn.classList.replace('bg-green-800', 'bg-green-600');
+                    }, 3000);
+                }
+            } catch (err) {
+                alert("Erreur lors de la copie. Copiez le texte manuellement.");
+            }
+            document.body.removeChild(textArea);
+        }
+    </script>
+</body>
+</html>
